@@ -1,0 +1,250 @@
+﻿<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Личный кабинет</title>
+
+<style>
+body{
+    font-family: Arial;
+    background:#eef1f6;
+    margin:0;
+}
+
+.topbar{
+    background:#fff;
+    padding:12px;
+    display:flex;
+    justify-content:space-between;
+    align-items:center;
+    border-bottom:3px solid #e74c3c;
+}
+
+.logo{height:45px;}
+
+.menu button{
+    background:#e74c3c;
+    border:none;
+    color:#fff;
+    padding:6px 10px;
+    border-radius:10px;
+    font-size:12px;
+}
+
+.container{
+    max-width:500px;
+    margin:auto;
+    padding:15px;
+}
+
+.box{display:none;}
+.active{display:block;}
+
+.card{
+    background:#fff;
+    padding:15px;
+    border-radius:15px;
+    margin-bottom:15px;
+    box-shadow:0 5px 15px rgba(0,0,0,0.05);
+}
+
+.code-box{
+    background:#e74c3c;
+    color:#fff;
+    padding:15px;
+    border-radius:15px;
+    text-align:center;
+    margin-bottom:15px;
+}
+
+.code{
+    font-size:22px;
+    font-weight:bold;
+}
+
+.warehouse{
+    background:#fff;
+    padding:15px;
+    border-radius:15px;
+    border-left:5px solid #e74c3c;
+    margin-bottom:15px;
+    white-space:pre-line;
+}
+
+button.copy{
+    width:100%;
+    padding:12px;
+    border:none;
+    background:#27ae60;
+    color:#fff;
+    border-radius:12px;
+    font-weight:bold;
+}
+
+.success{
+    background:#2ecc71;
+    color:#fff;
+    padding:12px;
+    border-radius:12px;
+    margin-bottom:15px;
+    display:none;
+}
+
+/* LEVEL */
+.level-box{
+    padding:15px;
+    border-radius:15px;
+    color:#fff;
+    font-weight:bold;
+    text-align:center;
+    margin-bottom:15px;
+}
+
+.vip{background:linear-gradient(135deg,#8e44ad,#6c5ce7);}
+.gold{background:linear-gradient(135deg,#f1c40f,#f39c12); color:#000;}
+.silver{background:linear-gradient(135deg,#bdc3c7,#95a5a6); color:#000;}
+.newbie{background:linear-gradient(135deg,#2ecc71,#27ae60);}
+</style>
+</head>
+
+<body>
+
+<div class="topbar">
+    <img src="logo.jpg" class="logo">
+</div>
+
+<div class="container">
+
+<h2>👤 Личный кабинет</h2>
+
+<div id="success" class="success"></div>
+
+<div class="card header">⏳ Загрузка...</div>
+
+<div class="code-box">
+Ваш клиентский код<br>
+<div class="code">---</div>
+</div>
+
+<div class="warehouse" id="warehouseText">⏳ Загрузка адреса...</div>
+
+<button class="copy" onclick="copyText()">📋 СКОПИРОВАТЬ АДРЕС</button>
+
+<div class="card bonus">⏳ Бонусы...</div>
+
+<div id="levelBox" class="level-box">⏳ Уровень...</div>
+
+</div>
+
+<script>
+
+const API_URL = "https://script.google.com/macros/s/AKfycbyv0E4H6osqEtvaFWmz2O19SiHW4SK86xqQGTziqAE8c430t9exPknX5H15osMwu3WZeg/exec";
+
+/* GET ID (Telegram + fallback) */
+function getTG(){
+
+    if(window.Telegram && Telegram.WebApp){
+        Telegram.WebApp.ready();
+
+        let user = Telegram.WebApp.initDataUnsafe?.user;
+
+        if(user?.id){
+            return user.id.toString();
+        }
+    }
+
+    let url = new URLSearchParams(window.location.search).get("tg_id");
+    if(url) return url;
+
+    return null;
+}
+
+/* LOAD */
+function loadClient(){
+
+    const tg_id = getTG();
+
+    if(!tg_id){
+        document.querySelector(".header").innerHTML = "❌ Откройте через Telegram";
+        return;
+    }
+
+    fetch(API_URL + "?tg_id=" + tg_id)
+    .then(r => r.json())
+    .then(data => {
+
+        if(!data || data.status !== "ok"){
+            document.querySelector(".header").innerHTML = "❌ Клиент не найден";
+            return;
+        }
+
+        document.querySelector(".header").innerHTML =
+            "Имя: " + data.name + "<br>Телефон: " + data.phone;
+
+        document.querySelector(".code").innerText = data.code;
+
+        document.getElementById("warehouseText").innerText =
+`Клиент: ${data.name}
+Телефон: ${data.phone}
+Код: ${data.code}`;
+
+        document.querySelector(".bonus").innerHTML =
+            "🎁 Бонусы: " + data.bonusy + " кг<br>" +
+            "До бонуса: " + data.do_bonusa + " кг";
+
+        /* LEVEL FIX */
+        let lvl = (data.level || "").toString().toLowerCase();
+
+        let text = "🆕 Новичок клиент";
+        let cls = "newbie";
+
+        if(lvl.includes("vip") || lvl=="1"){
+            text = "💎 VIP клиент";
+            cls = "vip";
+        }
+        else if(lvl.includes("золото") || lvl=="2"){
+            text = "🥇 Золотой клиент";
+            cls = "gold";
+        }
+        else if(lvl.includes("серебро") || lvl=="3"){
+            text = "🥈 Серебряный клиент";
+            cls = "silver";
+        }
+
+        let box = document.getElementById("levelBox");
+        box.className = "level-box " + cls;
+        box.innerText = text;
+
+        let msg = document.getElementById("success");
+        msg.style.display = "block";
+
+        msg.innerText =
+        Number(data.bonusy) >= 15
+        ? "🎉 Вы получили 1 кг бесплатно!"
+        : "📦 До бонуса осталось: " + data.do_bonusa + " кг";
+
+    })
+    .catch(e => {
+        console.log(e);
+        document.querySelector(".header").innerHTML = "❌ Ошибка сервера";
+    });
+}
+
+/* COPY */
+function copyText(){
+    const t = document.createElement("textarea");
+    t.value = document.getElementById("warehouseText").innerText;
+    document.body.appendChild(t);
+    t.select();
+    document.execCommand("copy");
+    document.body.removeChild(t);
+    alert("Скопировано");
+}
+
+window.onload = loadClient;
+
+</script>
+
+</body>
+</html>
